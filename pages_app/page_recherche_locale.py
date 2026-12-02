@@ -8,7 +8,7 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 from outils import (distance_tournee, fonction_objectif, valeur_penalisee,
-                    lambda_par_defaut, tour_complet)
+                    lambda_par_defaut, tour_complet, texte_tournee)
 from recherche_locale import (OPERATEURS, SOLUTIONS_INITIALES, appliquer, delta,
                               taille_voisinage, generer_voisins, descente, comparer)
 from visualisation import SERIES, GRIS, charger, choisir_instance, figure_tournees
@@ -206,6 +206,18 @@ with onglets[4]:
                                    f"Après descente - gain {fonction_objectif(r['solution'], p):.0f}, "
                                    f"D = {distance_tournee(r['solution'], D):.0f}"),
                    width="stretch", key="q11b")
+    sol_f = r["solution"]
+    st.markdown("**Solutions (tournées complètes, dépôt compris)**")
+    st.dataframe(pd.DataFrame([
+        {"": "Initiale", "Tournée": texte_tournee(s0), "Clients": len(s0),
+         "Gain": fonction_objectif(s0, p), "Distance": round(distance_tournee(s0, D), 1),
+         "Réalisable": distance_tournee(s0, D) <= B},
+        {"": "Après descente", "Tournée": texte_tournee(sol_f), "Clients": len(sol_f),
+         "Gain": fonction_objectif(sol_f, p), "Distance": round(distance_tournee(sol_f, D), 1),
+         "Réalisable": distance_tournee(sol_f, D) <= B},
+    ]), hide_index=True, width="stretch",
+        column_config={"Tournée": st.column_config.TextColumn(width="large")})
+    st.code(f"solution = {sol_f}", language="python")
 
     st.subheader("Comparaison avec les méthodes constructives")
     nb = st.slider("Nombre de graines pour la descente", 1, 20, 10)
@@ -220,6 +232,11 @@ with onglets[4]:
                          "Temps moyen (s)": ("Temps (s)", "mean")})
                  .round(2).reset_index())
         st.dataframe(stats, hide_index=True, width="stretch")
+        st.markdown("**Meilleure solution trouvée par chaque méthode**")
+        meilleures = df.loc[df.groupby("Méthode", sort=False)["Gain"].idxmax(),
+                            ["Méthode", "Graine", "Gain", "Distance", "Clients", "Tournée"]]
+        st.dataframe(meilleures.round(1), hide_index=True, width="stretch",
+                     column_config={"Tournée": st.column_config.TextColumn(width="large")})
         fig = go.Figure()
         for k, (m, d) in enumerate(df.groupby("Méthode", sort=False)):
             fig.add_trace(go.Box(y=d["Gain"], name=m, marker_color=SERIES[k], boxpoints="all"))

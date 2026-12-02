@@ -12,7 +12,7 @@ import time
 import numpy as np
 
 from outils import (charger_instance, calculer_distances, distance_tournee,
-                    fonction_objectif, valeur_penalisee, lambda_par_defaut)
+                    fonction_objectif, valeur_penalisee, lambda_par_defaut, texte_tournee)
 from recherche_locale import (OPERATEURS, SOLUTIONS_INITIALES, appliquer, delta,
                               reparer, comparer)
 
@@ -184,7 +184,8 @@ def comparer_avec_recuit(D, p, B, graines=range(10),
         assert L <= B + 1e-6 and len(set(s)) == len(s)
         lignes.append({"Méthode": "Recuit simulé", "Graine": g,
                        "Gain": fonction_objectif(s, p), "Distance": L, "Clients": len(s),
-                       "Autonomie restante": B - L, "Temps (s)": r["temps"]})
+                       "Autonomie restante": B - L, "Temps (s)": r["temps"],
+                       "Tournée": texte_tournee(s)})
     return lignes
 
 

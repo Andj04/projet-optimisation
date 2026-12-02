@@ -109,6 +109,11 @@ def tour_complet(solution):
     return [0] + list(solution) + [0]
 
 
+def texte_tournee(solution):
+    """Tournée lisible, dépôt compris : '0 → 3 → 5 → 2 → 0'."""
+    return " → ".join(str(int(i)) for i in tour_complet(solution))
+
+
 def est_valide(solution, N):
     """Invariants de la représentation : entiers de 1 à N, pas de dépôt, pas de doublon."""
     return (all(isinstance(i, (int, np.integer)) and 1 <= i <= N for i in solution)

@@ -8,7 +8,7 @@ import time
 import numpy as np
 
 from outils import (instance_exemple, charger_instance, calculer_distances,
-                    distance_tournee, fonction_objectif, clients_non_visites,
+                    distance_tournee, fonction_objectif, clients_non_visites, texte_tournee,
                     valeur_penalisee, lambda_par_defaut)
 from glouton import glouton_strategie1, glouton_strategie2
 
@@ -254,7 +254,7 @@ def comparer(D, p, B, graines=range(10), init="Imposée - ordre aléatoire (dép
         assert L <= B + 1e-6 and len(set(sol)) == len(sol)
         lignes.append({"Méthode": methode, "Graine": graine, "Gain": fonction_objectif(sol, p),
                        "Distance": L, "Clients": len(sol), "Autonomie restante": B - L,
-                       "Temps (s)": temps})
+                       "Temps (s)": temps, "Tournée": texte_tournee(sol)})
 
     for nom, f in [("Glouton S1", glouton_strategie1), ("Glouton S2", glouton_strategie2)]:
         t0 = time.perf_counter()
