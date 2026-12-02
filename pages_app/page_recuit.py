@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
 
-from outils import distance_tournee, fonction_objectif, lambda_par_defaut
+from outils import distance_tournee, fonction_objectif, lambda_par_defaut, texte_tournee
 from recherche_locale import OPERATEURS, SOLUTIONS_INITIALES
 from recuit_simule import (parametres_par_defaut, recuit_simule, balayage_parametres,
                            comparer_avec_recuit)
@@ -138,6 +138,17 @@ with onglets[1]:
                                    f"Recuit - gain {fonction_objectif(s, p):.0f}, D = {L:.0f}"),
                    width="stretch", key="rs_b")
 
+    st.markdown("**Solutions (tournées complètes, dépôt compris)**")
+    lignes_sol = []
+    for nom_sol, sol_x in (("Initiale", s0), ("Après recuit simulé", s)):
+        L_x = distance_tournee(sol_x, D)
+        lignes_sol.append({"": nom_sol, "Tournée": texte_tournee(sol_x), "Clients": len(sol_x),
+                           "Gain": fonction_objectif(sol_x, p), "Distance": round(L_x, 1),
+                           "Réalisable": L_x <= B + 1e-9})
+    st.dataframe(pd.DataFrame(lignes_sol), hide_index=True, width="stretch",
+                 column_config={"Tournée": st.column_config.TextColumn(width="large")})
+    st.code(f"solution = {s}", language="python")
+
 # =============================================================== Q14
 with onglets[2]:
     st.markdown("On fait varier **T_init** (multiple de la valeur par défaut) et **α**, les autres "
@@ -187,6 +198,12 @@ with onglets[3]:
                          "Temps moyen (s)": ("Temps (s)", "mean")})
                  .round(2).reset_index())
         st.dataframe(stats, hide_index=True, width="stretch")
+        st.markdown("**Meilleure solution trouvée par chaque méthode**")
+        colonnes = [c for c in ("Méthode", "Graine", "Gain", "Distance", "Clients", "Tournée")
+                    if c in df.columns]
+        st.dataframe(df.loc[df.groupby("Méthode", sort=False)["Gain"].idxmax(), colonnes].round(1),
+                     hide_index=True, width="stretch",
+                     column_config={"Tournée": st.column_config.TextColumn(width="large")})
         fig = go.Figure()
         for k, (m, d) in enumerate(df.groupby("Méthode", sort=False)):
             fig.add_trace(go.Box(y=d["Gain"], name=m, marker_color=SERIES[k], boxpoints="all"))

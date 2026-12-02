@@ -56,8 +56,9 @@ def trace_clients(coords, p, ids, nom, couleur, taille=7):
                                     "Priorité %{customdata[1]:.0f}<extra>" + nom + "</extra>")
 
 
-def figure_tournees(coords, p, D, tournees, titre, en_avant=None):
-    """Carte interactive : survol = client, priorité, étape ; clic légende = masquer."""
+def figure_tournees(coords, p, D, tournees, titre, en_avant=None, couleur=None, hauteur=620):
+    """Carte interactive : survol = client, priorité, étape ; clic légende = masquer.
+    `couleur` : impose la couleur quand il n'y a qu'une tournée."""
     fig = go.Figure()
     servis = {i for t in tournees for i in t}
     reste = [i for i in range(1, len(coords)) if i not in servis]
@@ -73,24 +74,25 @@ def figure_tournees(coords, p, D, tournees, titre, en_avant=None):
         t = tournees[k]
         tour = [0] + t + [0]
         if beaucoup:
-            couleur = SERIES[0] if k == en_avant else GRIS
+            trait = SERIES[0] if k == en_avant else GRIS
             epaisseur = 3 if k == en_avant else 1
         else:
-            couleur, epaisseur = SERIES[k], 2
+            trait = couleur if (couleur and len(tournees) == 1) else SERIES[k]
+            epaisseur = 2
         nom = f"Tournée {k + 1}"
         info = (f"{nom} : gain {fonction_objectif(t, p):.0f}, "
                 f"distance {distance_tournee(t, D):.0f}, {len(t)} clients")
         fig.add_trace(go.Scatter(x=coords[tour, 0], y=coords[tour, 1], mode="lines",
-                                 line=dict(color=couleur, width=epaisseur),
+                                 line=dict(color=trait, width=epaisseur),
                                  name=nom, legendgroup=nom, hoverinfo="skip"))
         fig.add_trace(go.Scatter(
             x=coords[t, 0], y=coords[t, 1], mode="markers", legendgroup=nom,
-            showlegend=False, marker=dict(size=9, color=couleur, line=dict(color="white", width=1)),
+            showlegend=False, marker=dict(size=9, color=trait, line=dict(color="white", width=1)),
             customdata=np.column_stack([t, p[t], np.arange(1, len(t) + 1)]),
             hovertemplate="Client %{customdata[0]:.0f}<br>Priorité %{customdata[1]:.0f}<br>"
                           "Étape %{customdata[2]:.0f}<extra>" + info + "</extra>"))
     fig.add_trace(trace_depot(coords))
-    return mise_en_page(fig, titre)
+    return mise_en_page(fig, titre, hauteur)
 
 
 def figure_animation(coords, p, D, tournees, titre, max_images=150):

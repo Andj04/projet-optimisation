@@ -1,49 +1,116 @@
+"""Partie 9 - Comparaison des méthodes dans des conditions identiques (Q26, Q27).
+
+Toutes les méthodes reçoivent la même instance, le même B, le même lambda, les
+mêmes opérateurs et, pour les méthodes aléatoires, les mêmes graines (donc les
+mêmes solutions initiales). Usage :  python comparaison.py [n ...]
+"""
+import sys
 import time
-from outils import (TAILLES, charger_instance, calculer_distances,
-                    distance_tournee, fonction_objectif)
-from glouton import (glouton_strategie1, glouton_strategie2,
-                     glouton_multi_tournees, glouton_multi_tournees_s2)
 
-VALEURS_B = [1800, 2400, 3000, 3600]   # budgets conseillés par donnees/README.txt
+import numpy as np
+import pandas as pd
+
+from outils import (charger_instance, calculer_distances, distance_tournee,
+                    fonction_objectif, texte_tournee, lambda_par_defaut)
+from glouton import glouton_strategie1, glouton_strategie2
+from recherche_locale import OPERATEURS, SOLUTIONS_INITIALES, descente
+from recuit_simule import recuit_simule
+
+INIT_DEFAUT = "Imposée - ordre aléatoire (dépasse B)"
+METHODES = ["Glouton S1", "Glouton S2", "Descente - 1re amélioration",
+            "Descente - meilleure amélioration", "Recuit simulé"]
+DETERMINISTES = {"Glouton S1", "Glouton S2"}     # aucun hasard : une seule exécution
 
 
-def verifier(tournees, D, B, n_clients):
-    """Pas de client répété, tournées <= B, clients valides."""
-    tous = [i for t in tournees for i in t]
-    assert len(tous) == len(set(tous)), "client répété"
-    assert all(1 <= i <= n_clients for i in tous), "client invalide"
-    assert all(distance_tournee(t, D) <= B + 1e-6 for t in tournees), "B dépassé"
+def verifier(solution, D, B):
+    """Dépôt implicite au début et à la fin, aucun client répété, D <= B."""
+    N = D.shape[0] - 1
+    assert len(solution) == len(set(solution)), "client répété"
+    assert all(1 <= i <= N for i in solution), "client invalide"
+    assert distance_tournee(solution, D) <= B + 1e-6, "B dépassé"
+
+
+def courbe_meilleur(historique, cle_gain="gain"):
+    """Meilleur gain RÉALISABLE atteint au fil de l'exécution (None avant le 1er)."""
+    meilleur, courbe = None, []
+    for h in historique:
+        if h.get("realisable") and (meilleur is None or h[cle_gain] > meilleur):
+            meilleur = h[cle_gain]
+        courbe.append(meilleur)
+    return courbe
+
+
+def executer(methode, D, p, B, graine=0, init=INIT_DEFAUT, lam=None,
+             operateurs=OPERATEURS, params_recuit=None, temps_max=None):
+    """Lance UNE méthode et renvoie solution, temps et courbe de convergence."""
+    lam = lambda_par_defaut(p) if lam is None else lam
+    t0 = time.perf_counter()
+    courbe = None
+    if methode == "Glouton S1":
+        sol = glouton_strategie1(D, p, B)
+    elif methode == "Glouton S2":
+        sol = glouton_strategie2(D, p, B)
+    else:
+        s0 = SOLUTIONS_INITIALES[init](D, p, B, graine)
+        if methode.startswith("Descente"):
+            strat = "premiere" if "1re" in methode else "meilleure"
+            r = descente(D, p, B, s0, strat, lam=lam, operateurs=operateurs,
+                         graine=graine, temps_max=temps_max)
+            courbe = courbe_meilleur(r["historique"])
+        elif methode == "Recuit simulé":
+            r = recuit_simule(D, p, B, s0, lam=lam, operateurs=operateurs, graine=graine,
+                              temps_max=temps_max, **(params_recuit or {}))
+            courbe = [h["meilleur_gain"] for h in r["historique"]]
+        else:
+            raise ValueError(methode)
+        sol = r["solution"]
+    temps = time.perf_counter() - t0
+    verifier(sol, D, B)
+    return {"solution": sol, "temps": temps, "courbe": courbe}
+
+
+def comparer_methodes(D, p, B, methodes=METHODES, graines=range(10), init=INIT_DEFAUT,
+                      lam=None, operateurs=OPERATEURS, params_recuit=None, temps_max=None):
+    """Exécute chaque méthode (une fois par graine si elle est aléatoire).
+    Retourne (DataFrame de toutes les exécutions, meilleure exécution par méthode)."""
+    lignes, meilleures = [], {}
+    for m in methodes:
+        for g in ([None] if m in DETERMINISTES else graines):
+            r = executer(m, D, p, B, 0 if g is None else g, init, lam, operateurs,
+                         params_recuit, temps_max)
+            s = r["solution"]
+            L = distance_tournee(s, D)
+            ligne = {"Méthode": m, "Graine": g, "Gain": fonction_objectif(s, p),
+                     "Distance": L, "Clients": len(s), "Autonomie restante": B - L,
+                     "Temps (s)": r["temps"], "Tournée": texte_tournee(s)}
+            lignes.append(ligne)
+            if m not in meilleures or ligne["Gain"] > meilleures[m]["Gain"]:
+                meilleures[m] = {**ligne, "solution": s, "courbe": r["courbe"]}
+    return pd.DataFrame(lignes), meilleures
+
+
+def tableau_indicateurs(df):
+    """Indicateurs de la Q26 : gain, distance, clients, autonomie restante,
+    temps d'exécution et stabilité (écart-type, coefficient de variation)."""
+    t = (df.groupby("Méthode", sort=False)
+         .agg(**{"Exécutions": ("Gain", "size"), "Gain moyen": ("Gain", "mean"),
+                 "Gain max": ("Gain", "max"), "Gain min": ("Gain", "min"),
+                 "Écart-type": ("Gain", "std"), "Distance moyenne": ("Distance", "mean"),
+                 "Clients moyens": ("Clients", "mean"),
+                 "Autonomie restante moy.": ("Autonomie restante", "mean"),
+                 "Temps moyen (s)": ("Temps (s)", "mean")})
+         .reset_index())
+    t["Écart-type"] = t["Écart-type"].fillna(0.0)
+    t["Variation (%)"] = 100 * t["Écart-type"] / t["Gain moyen"]
+    return t
 
 
 if __name__ == "__main__":
-    en_tete = (f"{'Instance':>8} {'B':>5} {'Strat.':>6} | {'1 tournée':^24} | "
-               f"{'Tout servir':^34}")
-    sous = (f"{'':>8} {'':>5} {'':>6} | {'gain':>7} {'dist':>8} {'clients':>7} | "
-            f"{'tournées':>8} {'dist tot.':>10} {'non servis':>10} {'temps(s)':>8}")
-    print(en_tete)
-    print(sous)
-
-    for n in TAILLES:
+    tailles = [int(a) for a in sys.argv[1:]] or [None, 100, 250]
+    for n in tailles:
         coords, p = charger_instance(n)
         D = calculer_distances(coords)
-        print("-" * len(sous))
-
-        for B, (nom, une, multi) in [(B, m) for B in VALEURS_B for m in [
-            ("S1", glouton_strategie1, glouton_multi_tournees),
-            ("S2", glouton_strategie2, glouton_multi_tournees_s2),
-        ]]:
-            # Cas 1 : une seule tournée (problème d'orienteering)
-            sol = une(D, p, B)
-            verifier([sol], D, B, n)
-
-            # Cas 2 : servir tous les clients en plusieurs tournées
-            t0 = time.perf_counter()
-            tournees, non_servis = multi(D, p, B)
-            temps = time.perf_counter() - t0
-            verifier(tournees, D, B, n)
-            dist_tot = sum(distance_tournee(t, D) for t in tournees)
-
-            print(f"{n:>8} {B:>5} {nom:>6} |{fonction_objectif(sol, p):>7.0f} "
-                  f"{distance_tournee(sol, D):>8.1f} {len(sol):>7} | "
-                  f"{len(tournees):>8} {dist_tot:>10.1f} {len(non_servis):>10} "
-                  f"{temps:>8.2f}")
+        B = 180 if n is None else 2400
+        df, _ = comparer_methodes(D, p, B)
+        print(f"\n=== {'énoncé (10 clients)' if n is None else f'{n} clients'}, B = {B} ===")
+        print(tableau_indicateurs(df).round(2).to_string(index=False))
