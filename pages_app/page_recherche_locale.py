@@ -45,7 +45,9 @@ def lancer(n, B, init, graine, strategie, lam, ops):
 
 
 @st.cache_data
-def lancer_comparaison(n, B, init, nb, lam, ops):
+def lancer_comparaison(n, B, init, nb, lam, ops, version=2):
+    # `version` : à incrémenter quand `comparer` change de colonnes, pour que
+    # Streamlit ne resserve pas un ancien résultat gardé en cache.
     coords, p, D = charger(n)
     return pd.DataFrame(comparer(D, p, B, range(nb), init, lam, ops))
 
@@ -233,8 +235,9 @@ with onglets[4]:
                  .round(2).reset_index())
         st.dataframe(stats, hide_index=True, width="stretch")
         st.markdown("**Meilleure solution trouvée par chaque méthode**")
-        meilleures = df.loc[df.groupby("Méthode", sort=False)["Gain"].idxmax(),
-                            ["Méthode", "Graine", "Gain", "Distance", "Clients", "Tournée"]]
+        colonnes = [c for c in ("Méthode", "Graine", "Gain", "Distance", "Clients", "Tournée")
+                    if c in df.columns]
+        meilleures = df.loc[df.groupby("Méthode", sort=False)["Gain"].idxmax(), colonnes]
         st.dataframe(meilleures.round(1), hide_index=True, width="stretch",
                      column_config={"Tournée": st.column_config.TextColumn(width="large")})
         fig = go.Figure()

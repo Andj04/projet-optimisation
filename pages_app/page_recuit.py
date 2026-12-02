@@ -61,7 +61,8 @@ def lancer_balayage(n, B, init, facteurs, alphas, nb, lam, ops):
 
 
 @st.cache_data
-def lancer_comparaison(n, B, init, nb, lam, ops, params):
+def lancer_comparaison(n, B, init, nb, lam, ops, params, version=2):
+    # `version` : à incrémenter quand les colonnes de la comparaison changent (cache).
     coords, p, D = charger(n)
     return pd.DataFrame(comparer_avec_recuit(D, p, B, range(nb), init, lam, ops, dict(params)))
 
