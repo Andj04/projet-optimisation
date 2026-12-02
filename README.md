@@ -11,17 +11,20 @@ pip install -r requirements.txt
 | Commande | Rôle |
 |---|---|
 | `python glouton.py` | Stratégies gloutonnes 1 et 2 sur l'instance de l'énoncé (10 clients, B = 180) |
+| `python recherche_locale.py` | Descente (1re et meilleure amélioration) comparée aux gloutons |
 | `python comparaison.py` | Compare les méthodes sur les instances de 100 à 1000 clients (B = 2400) |
 | `streamlit run app.py` | Ouvre l'interface de visualisation |
 
 ## Organisation
 ```
 donnees/              instances CSV (100, 250, 500 et 1000 clients)
-outils.py             lecture des données, distances, objectif, affichage
+outils.py             données, distances, objectif ; Q4 espace de recherche, Q5 représentation, Q6 objectif pénalisé
 glouton.py            méthodes constructives (stratégie 1 : p/d, stratégie 2 : gain marginal)
-recherche_locale.py   descente (à faire)
+recherche_locale.py   Q7-Q11 : opérateurs, générateur de voisins, descente, solution initiale
 recuit_simule.py      recuit simulé (à faire)
 genetique.py          algorithme génétique (à faire)
 comparaison.py        tableau comparatif
-app.py                interface Streamlit
+app.py                interface Streamlit (navigation entre les pages)
+visualisation.py      cartes et graphiques partagés par les pages
+pages_app/            une page par partie (Q1-Q3, Q4-Q6, Q7-Q11)
 ```
