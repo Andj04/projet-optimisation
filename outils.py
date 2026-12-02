@@ -138,24 +138,16 @@ def lambda_par_defaut(priorites):
     return float(np.max(priorites))
 
 
-def epsilon_par_defaut(D, priorites):
-    """Petit poids sur la distance pour départager deux solutions de même gain
-    (la plus courte gagne). Choisi pour que eps * D(T) reste < 1/2 sur toute
-    tournée : il ne peut jamais l'emporter sur une différence de priorité."""
-    N = D.shape[0] - 1
-    return 0.5 / ((N + 1) * float(D.max()))
+def valeur_penalisee(gain, longueur, B, lam):
+    """f = P - lambda * max(0, D - B)   (calcul à partir de P et D)."""
+    return gain - lam * np.maximum(0.0, longueur - B)
 
 
-def valeur_penalisee(gain, longueur, B, lam, eps=0.0):
-    """f = P - lambda * max(0, D - B) - eps * D   (calcul à partir de P et D)."""
-    return gain - lam * np.maximum(0.0, longueur - B) - eps * longueur
-
-
-def fonction_objectif_penalisee(solution, priorites, D, B, lam, eps=0.0):
-    """Fonction objectif de la Q6, à MAXIMISER. Égale à P(S) (à eps près) si la
+def fonction_objectif_penalisee(solution, priorites, D, B, lam):
+    """Fonction objectif de la Q6, à MAXIMISER. Égale à P(S) si la
     solution est réalisable, et pénalisée proportionnellement au dépassement sinon."""
     return valeur_penalisee(fonction_objectif(solution, priorites),
-                            distance_tournee(solution, D), B, lam, eps)
+                            distance_tournee(solution, D), B, lam)
 
 
 # ---------------------------------------------------------------- affichage

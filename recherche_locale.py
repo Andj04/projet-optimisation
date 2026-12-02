@@ -1,7 +1,7 @@
 """Partie 6 - Recherche locale (descente) avec fonction objectif pénalisée. Q7 à Q11.
 
 Représentation (Q5) : solution = liste des clients visités, sans le dépôt.
-Objectif (Q6)       : f = P - lambda * max(0, D - B) - eps * D, à maximiser.
+Objectif (Q6)       : f = P - lambda * max(0, D - B), à maximiser.
 """
 import time
 
@@ -9,7 +9,7 @@ import numpy as np
 
 from outils import (instance_exemple, charger_instance, calculer_distances,
                     distance_tournee, fonction_objectif, clients_non_visites,
-                    valeur_penalisee, lambda_par_defaut, epsilon_par_defaut)
+                    valeur_penalisee, lambda_par_defaut)
 from glouton import glouton_strategie1, glouton_strategie2
 
 OPERATEURS = ("insertion", "suppression", "remplacement", "inversion")
@@ -94,18 +94,18 @@ def generer_voisins(solution, N, rng=None, operateurs=OPERATEURS):
 
 
 # =============================================================== Q9 : choix du voisin
-def premiere_amelioration(solution, L, P, Dl, p, N, B, lam, eps, rng, operateurs):
+def premiere_amelioration(solution, L, P, Dl, p, N, B, lam, rng, operateurs):
     """Parcourt les voisins (ordre aléatoire) et renvoie le PREMIER qui améliore f."""
     tour = [0] + solution + [0]
-    f0 = valeur_penalisee(P, L, B, lam, eps)
+    f0 = valeur_penalisee(P, L, B, lam)
     for mv in generer_voisins(solution, N, rng, operateurs):
         dL, dP = delta(mv, tour, Dl, p)
-        if valeur_penalisee(P + dP, L + dL, B, lam, eps) > f0 + TOL:
+        if valeur_penalisee(P + dP, L + dL, B, lam) > f0 + TOL:
             return mv
     return None
 
 
-def meilleure_amelioration(solution, L, P, D, p, B, lam, eps, operateurs):
+def meilleure_amelioration(solution, L, P, D, p, B, lam, operateurs):
     """Évalue TOUT le voisinage et renvoie le MEILLEUR mouvement s'il améliore f.
     Pour la vitesse, les deltas d'un opérateur sont calculés d'un bloc avec numpy
     (on stocke des nombres, pas des solutions voisines)."""
@@ -113,7 +113,7 @@ def meilleure_amelioration(solution, L, P, D, p, B, lam, eps, operateurs):
     k = len(solution)
     t = np.array([0] + solution + [0])
     hors = np.array(clients_non_visites(solution, N), dtype=int)
-    f0 = valeur_penalisee(P, L, B, lam, eps)
+    f0 = valeur_penalisee(P, L, B, lam)
     meilleur, mv_meilleur = f0 + TOL, None
 
     def candidat(f, fabrique):
@@ -128,21 +128,21 @@ def meilleure_amelioration(solution, L, P, D, p, B, lam, eps, operateurs):
     if "insertion" in operateurs and hors.size:
         A, Bt = t[:-1], t[1:]
         dL = D[np.ix_(hors, A)] + D[np.ix_(hors, Bt)] - D[A, Bt][None, :]
-        f = valeur_penalisee(P + p[hors][:, None], L + dL, B, lam, eps)
+        f = valeur_penalisee(P + p[hors][:, None], L + dL, B, lam)
         candidat(f, lambda ix: ("insertion", int(ix[1]), int(hors[ix[0]])))
     if "suppression" in operateurs and k:
         dL = D[U, V] - D[U, I] - D[I, V]
-        f = valeur_penalisee(P - p[I], L + dL, B, lam, eps)
+        f = valeur_penalisee(P - p[I], L + dL, B, lam)
         candidat(f, lambda ix: ("suppression", int(ix[0]), None))
     if "remplacement" in operateurs and k and hors.size:
         dL = D[np.ix_(hors, U)] + D[np.ix_(hors, V)] - (D[U, I] + D[I, V])[None, :]
-        f = valeur_penalisee(P + p[hors][:, None] - p[I][None, :], L + dL, B, lam, eps)
+        f = valeur_penalisee(P + p[hors][:, None] - p[I][None, :], L + dL, B, lam)
         candidat(f, lambda ix: ("remplacement", int(ix[1]), int(hors[ix[0]])))
     if "inversion" in operateurs and k >= 2:
         u, x, y, v = t[:k], t[1:k + 1], t[1:k + 1], t[2:k + 2]
         dL = (D[u[:, None], y[None, :]] + D[x[:, None], v[None, :]]
               - D[u, x][:, None] - D[y, v][None, :])
-        f = valeur_penalisee(P, L + dL, B, lam, eps)
+        f = valeur_penalisee(P, L + dL, B, lam)
         f[np.tril_indices(k)] = np.nan          # seulement i < j
         candidat(f, lambda ix: ("inversion", int(ix[0]), int(ix[1])))
     return mv_meilleur
@@ -198,7 +198,7 @@ def reparer(solution, D, p, B):
 
 
 # =============================================================== Q11 : descente
-def descente(D, p, B, solution_init, strategie="premiere", lam=None, eps=None,
+def descente(D, p, B, solution_init, strategie="premiere", lam=None,
              operateurs=OPERATEURS, graine=0, max_iter=100_000, temps_max=None):
     """Recherche locale (pseudo-code du sujet) sur la fonction pénalisée.
     strategie = "premiere" (première amélioration) ou "meilleure".
@@ -206,7 +206,6 @@ def descente(D, p, B, solution_init, strategie="premiere", lam=None, eps=None,
     atteint, historique de la convergence, temps, etc."""
     N = D.shape[0] - 1
     lam = lambda_par_defaut(p) if lam is None else lam
-    eps = epsilon_par_defaut(D, p) if eps is None else eps
     rng = np.random.default_rng(graine)
     Dl, pl = D.tolist(), list(p)
 
@@ -215,7 +214,7 @@ def descente(D, p, B, solution_init, strategie="premiere", lam=None, eps=None,
 
     def note(it, op):
         return {"iteration": it, "operateur": op, "gain": P, "distance": L,
-                "valeur": float(valeur_penalisee(P, L, B, lam, eps)),
+                "valeur": float(valeur_penalisee(P, L, B, lam)),
                 "realisable": L <= B + TOL, "clients": len(sol)}
 
     historique = [note(0, "initiale")]
@@ -224,9 +223,9 @@ def descente(D, p, B, solution_init, strategie="premiere", lam=None, eps=None,
 
     for it in range(1, max_iter + 1):
         if strategie == "premiere":
-            mv = premiere_amelioration(sol, L, P, Dl, pl, N, B, lam, eps, rng, operateurs)
+            mv = premiere_amelioration(sol, L, P, Dl, pl, N, B, lam, rng, operateurs)
         else:
-            mv = meilleure_amelioration(sol, L, P, D, p, B, lam, eps, operateurs)
+            mv = meilleure_amelioration(sol, L, P, D, p, B, lam, operateurs)
         if mv is None:                      # optimum local : aucun voisin n'améliore
             break
         sol = appliquer(sol, mv)
@@ -241,7 +240,7 @@ def descente(D, p, B, solution_init, strategie="premiere", lam=None, eps=None,
     finale, repare = (meilleure[0], False) if meilleure else (reparer(sol, D, p, B), True)
     return {"solution": finale, "optimum_local": sol, "historique": historique,
             "iterations": len(historique) - 1, "temps": time.perf_counter() - t0,
-            "repare": repare, "lambda": lam, "epsilon": eps}
+            "repare": repare, "lambda": lam}
 
 
 def comparer(D, p, B, graines=range(10), init="Imposée - ordre aléatoire (dépasse B)",

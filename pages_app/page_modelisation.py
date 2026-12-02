@@ -9,7 +9,7 @@ import streamlit as st
 from outils import (taille_espace_recherche, enumerer_realisables, tour_complet,
                     est_valide, clients_non_visites, distance_tournee,
                     fonction_objectif, depassement, valeur_penalisee,
-                    lambda_par_defaut, epsilon_par_defaut)
+                    lambda_par_defaut)
 from glouton import glouton_strategie1, glouton_strategie2
 from recherche_locale import solution_initiale_imposee
 from visualisation import SERIES, GRIS, charger, choisir_instance, figure_tournees
@@ -130,14 +130,11 @@ with onglet5:
 
 # =============================================================== Q6
 with onglet6:
-    st.markdown(r"$f(S) = P(S) - \lambda \cdot \max(0,\ D(S) - B) - \varepsilon \cdot D(S)$"
-                r" à **maximiser**. $\varepsilon$ très petit sert seulement à préférer, "
-                r"à gain égal, la tournée la plus courte.")
+    st.markdown(r"$f(S) = P(S) - \lambda \cdot \max(0,\ D(S) - B)$ à **maximiser**.")
     lam_def = lambda_par_defaut(p)
-    eps = epsilon_par_defaut(D, p)
     lam = st.slider("λ (pénalité par unité de distance en trop)", 0.0, 5 * lam_def, lam_def,
                     lam_def / 20, key=f"lam6_{nom_instance}")
-    st.caption(f"λ par défaut = priorité maximale = {lam_def:.0f} ; ε = {eps:.2e}")
+    st.caption(f"λ par défaut = priorité maximale = {lam_def:.0f}")
 
     exemples = {
         "Initiale imposée (graine 0)": solution_initiale_imposee(D, B, 0),
@@ -150,7 +147,7 @@ with onglet6:
         P, L = fonction_objectif(s, p), distance_tournee(s, D)
         lignes.append({"Solution": nom, "Clients": len(s), "Gain P": P, "Distance D": round(L, 1),
                        "Excès max(0, D-B)": round(depassement(L, B), 1),
-                       "Réalisable": L <= B, "f(S)": round(float(valeur_penalisee(P, L, B, lam, eps)), 2)})
+                       "Réalisable": L <= B, "f(S)": round(float(valeur_penalisee(P, L, B, lam)), 2)})
     st.dataframe(pd.DataFrame(lignes), hide_index=True, width="stretch")
 
     # forme de f pour un gain fixé : plate jusqu'à B puis chute de pente -lambda
@@ -158,7 +155,7 @@ with onglet6:
     xs = np.linspace(0, 1.5 * B, 300)
     fig = go.Figure()
     for k, facteur in enumerate([0.25, 1, 4]):
-        fig.add_trace(go.Scatter(x=xs, y=valeur_penalisee(P_ref, xs, B, facteur * lam, eps),
+        fig.add_trace(go.Scatter(x=xs, y=valeur_penalisee(P_ref, xs, B, facteur * lam),
                                  name=f"λ × {facteur}", line=dict(color=SERIES[k], width=2)))
     fig.add_vline(x=B, line_dash="dash", line_color=GRIS, annotation_text="B")
     fig.update_layout(title=f"f en fonction de la distance, pour un gain fixé P = {P_ref:.0f}",

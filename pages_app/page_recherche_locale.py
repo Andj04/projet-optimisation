@@ -8,7 +8,7 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 from outils import (distance_tournee, fonction_objectif, valeur_penalisee,
-                    lambda_par_defaut, epsilon_par_defaut, tour_complet)
+                    lambda_par_defaut, tour_complet)
 from recherche_locale import (OPERATEURS, SOLUTIONS_INITIALES, appliquer, delta,
                               taille_voisinage, generer_voisins, descente, comparer)
 from visualisation import SERIES, GRIS, charger, choisir_instance, figure_tournees
@@ -30,7 +30,6 @@ with st.sidebar:
                           help="Par défaut : priorité maximale de l'instance.",
                           key=f"lam_{nom_instance}")
     ops = tuple(st.multiselect("Opérateurs de voisinage", OPERATEURS, default=OPERATEURS))
-eps = epsilon_par_defaut(D, p)
 N = len(coords) - 1
 
 if not ops:
@@ -56,7 +55,7 @@ def resume(sol):
     P = fonction_objectif(sol, p)
     return {"Gain": P, "Distance": round(L, 1), "Clients": len(sol),
             "Autonomie restante": round(B - L, 1), "Réalisable": L <= B + 1e-9,
-            "f(S)": round(float(valeur_penalisee(P, L, B, lam, eps)), 2)}
+            "f(S)": round(float(valeur_penalisee(P, L, B, lam)), 2)}
 
 
 def figure_convergence(hist, titre):
@@ -140,8 +139,8 @@ with onglets[1]:
         dL, dP = delta(mv, tour0, Dl, pl)
         L0, P0 = distance_tournee(s0, D), fonction_objectif(s0, p)
         lignes.append({"Mouvement": str(mv), "ΔP": dP, "ΔD": round(dL, 2),
-                       "Δf": round(float(valeur_penalisee(P0 + dP, L0 + dL, B, lam, eps)
-                                         - valeur_penalisee(P0, L0, B, lam, eps)), 2)})
+                       "Δf": round(float(valeur_penalisee(P0 + dP, L0 + dL, B, lam)
+                                         - valeur_penalisee(P0, L0, B, lam)), 2)})
     st.dataframe(pd.DataFrame(lignes), hide_index=True, width="stretch")
 
 # =============================================================== Q9
