@@ -23,7 +23,6 @@ with st.sidebar:
     N = len(coords) - 1
     cle = f"_{nom_instance}"
     methodes = st.multiselect("Méthodes", METHODES, default=METHODES)
-    nb = st.slider("Nombre de graines (méthodes aléatoires)", 1, 30, 10)
     init = st.selectbox("Solution initiale", list(SOLUTIONS_INITIALES),
                         index=list(SOLUTIONS_INITIALES).index(INIT_DEFAUT))
     lam_def = lambda_par_defaut(p)
@@ -55,13 +54,29 @@ if params["T_fin"] >= params["T_init"]:
 
 
 @st.cache_data(show_spinner=False)
-def lancer(n, B, methodes, nb, init, lam, ops, params, limite, version=1):
+def lancer(n, B, methodes, nb, graine0, init, lam, ops, params, limite, version=2):
     coords, p, D = charger(n)
-    return comparer_methodes(D, p, B, list(methodes), range(nb), init, lam, ops,
+    return comparer_methodes(D, p, B, list(methodes), range(graine0, graine0 + nb), init, lam, ops,
                              dict(params), limite or None)
 
 
-reglages = (n, B, tuple(methodes), nb, init, lam, ops, tuple(sorted(params.items())), limite)
+# ---------------------------------------------------------------- graines
+st.subheader("Graines")
+c1, c2, c3 = st.columns([1, 1, 2])
+nb = c1.number_input("Nombre de graines", 1, 200, 30,
+                     help="Nombre d'exécutions de chaque méthode aléatoire (descentes, recuit). "
+                          "Chaque graine = une autre solution initiale et un autre tirage aléatoire.")
+graine0 = c2.number_input("Première graine", 0, 100_000, 0,
+                          help="Les graines utilisées vont de cette valeur à valeur + nombre - 1.")
+nb_alea = sum(m not in DETERMINISTES for m in methodes)
+c3.markdown(f"Graines **{graine0}** à **{graine0 + nb - 1}** → **{nb * nb_alea + len(methodes) - nb_alea}** "
+            f"exécutions au total. Plus de graines = plus de chances de trouver une très bonne "
+            f"solution et une moyenne plus fiable, mais un calcul plus long.")
+if n is not None and n >= 500 and nb > 20:
+    st.caption("Sur 500 ou 1000 clients, chaque exécution du recuit prend plusieurs secondes : "
+               "compter plusieurs minutes.")
+
+reglages = (n, B, tuple(methodes), nb, graine0, init, lam, ops, tuple(sorted(params.items())), limite)
 if st.button("Lancer la comparaison", type="primary") or (n is None and "cmp" not in st.session_state):
     with st.spinner("Exécution des méthodes..."):
         st.session_state["cmp"] = (reglages, lancer(*reglages))
@@ -74,7 +89,7 @@ reglages_utilises, (df, meilleures) = st.session_state["cmp"]
 if reglages_utilises != reglages:
     st.warning("Les paramètres ont changé depuis le dernier calcul : clique sur "
                "« Lancer la comparaison » pour mettre à jour.")
-n_res, B_res = reglages_utilises[0], reglages_utilises[1]
+n_res, B_res, nb_res = reglages_utilises[0], reglages_utilises[1], reglages_utilises[3]
 coords, p, D = charger(n_res)
 methodes_res = list(dict.fromkeys(df["Méthode"]))
 stats = tableau_indicateurs(df)
@@ -126,7 +141,7 @@ with onglets[0]:
     for m, d in df.groupby("Méthode", sort=False):
         fig.add_trace(go.Box(y=d["Gain"], name=m, marker_color=COULEUR[m], boxpoints="all",
                              jitter=0.4, pointpos=0))
-    c2.plotly_chart(mise_en_forme(fig, f"Dispersion des gains ({nb} graines) : stabilité"),
+    c2.plotly_chart(mise_en_forme(fig, f"Dispersion des gains ({nb_res} graines) : stabilité"),
                     width="stretch")
 
 # ---------------------------------------------------------------- qualité / temps
