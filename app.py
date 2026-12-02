@@ -8,5 +8,6 @@ pages = [
     st.Page("pages_app/page_glouton.py", title="Q1-Q3 · Gloutons", default=True),
     st.Page("pages_app/page_modelisation.py", title="Q4-Q6 · Modélisation"),
     st.Page("pages_app/page_recherche_locale.py", title="Q7-Q11 · Recherche locale"),
+    st.Page("pages_app/page_recuit.py", title="Q12-Q15 · Recuit simulé"),
 ]
 st.navigation(pages).run()
