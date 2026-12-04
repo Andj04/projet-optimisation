@@ -38,5 +38,9 @@ pages = {
         st.Page("pages_app/page_bilan.py", title="Bilan toutes instances",
                 icon=":material/leaderboard:"),
     ],
+    "Présentation": [
+        st.Page("pages_app/page_presentation.py", title="Génétique partiel et hybride",
+                icon=":material/slideshow:"),
+    ],
 }
 st.navigation(pages, position="top").run()

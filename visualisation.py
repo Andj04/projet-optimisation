@@ -20,12 +20,24 @@ ENCRE = "#666666"
 TEXTE = "#1e293b"
 GRILLE = "#edf1f6"
 
-# Noms courts et couleurs fixes des méthodes (pages de comparaison et accueil)
+# Noms courts et couleurs fixes des méthodes (pages de comparaison et accueil).
+# Une méthode inconnue (ex. résultats plus récents que le code chargé) garde son nom
+# complet et prend une couleur grise, au lieu de provoquer une erreur.
+class _AvecDefaut(dict):
+    def __init__(self, donnees, defaut=None):
+        super().__init__(donnees)
+        self.defaut = defaut
+
+    def __missing__(self, cle):
+        return cle if self.defaut is None else self.defaut
+
+
 COURT = {"Glouton S1": "Glouton S1", "Glouton S2": "Glouton S2",
          "Descente - 1re amélioration": "Descente 1re", "Descente - meilleure amélioration":
          "Descente meill.", "Recuit simulé": "Recuit", "Algorithme génétique": "Génétique",
          "Génétique partiel": "Gén. partiel", "Génétique hybride": "Hybride"}
-COULEUR_METHODE = dict(zip(COURT, SERIES))
+COULEUR_METHODE = _AvecDefaut(zip(COURT, SERIES), GRIS)
+COURT = _AvecDefaut(COURT)
 
 # ---------------------------------------------------------------- style des graphiques
 pio.templates["drone"] = go.layout.Template(layout=dict(
@@ -120,8 +132,10 @@ def choisir_instance(cle=""):
 
 # ---------------------------------------------------------------- cartes
 def mise_en_page(fig, titre, hauteur=620):
-    fig.update_layout(title=titre, height=hauteur, hovermode="closest",
-                      margin=dict(l=10, r=10, t=56, b=10),
+    # titre sur la 1re ligne, légende sur la 2e : ils ne se chevauchent plus
+    fig.update_layout(title=dict(text=titre, y=0.99, yanchor="top", yref="container"),
+                      height=hauteur, hovermode="closest",
+                      margin=dict(l=10, r=10, t=84 if titre else 40, b=10),
                       legend=dict(itemclick="toggle", itemdoubleclick="toggleothers"))
     fig.update_xaxes(showticklabels=False, showline=False, title=None)
     fig.update_yaxes(scaleanchor="x", scaleratio=1, showticklabels=False, showline=False,

@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from outils import enumerer_realisables, texte_tournee
-from comparaison import FICHIER_Q26, METHODES, tableau_q26
+from comparaison import FICHIER_Q26, tableau_q26
 from visualisation import COURT, charger, figure_tournees, afficher, SERIES
 
 st.html(f"""
@@ -57,8 +57,7 @@ with droite:
     st.subheader("Résultats clés")
     if os.path.exists(FICHIER_Q26):
         t = tableau_q26(pd.read_csv(FICHIER_Q26))
-        score = t.groupby("Méthode")["% du meilleur"].mean().reindex(
-            [m for m in METHODES if m in set(t["Méthode"])]).sort_values(ascending=False)
+        score = t.groupby("Méthode")["% du meilleur"].mean().sort_values(ascending=False)
         gagnants = t.loc[t.groupby("Instance", sort=False)["Gain moyen"].idxmax(), "Méthode"]
         champion = score.index[0]
         k1, k2 = st.columns(2)

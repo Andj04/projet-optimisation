@@ -36,7 +36,9 @@ if df is None:
 
 t = tableau_q26(df)
 instances = list(dict.fromkeys(t["Instance"]))
-methodes_res = [m for m in METHODES if m in set(t["Méthode"])]
+# méthodes présentes dans les résultats : ordre de METHODES, puis les éventuelles autres
+methodes_res = ([m for m in METHODES if m in set(t["Méthode"])]
+                + [m for m in dict.fromkeys(t["Méthode"]) if m not in METHODES])
 
 # ---------------------------------------------------------------- Q27 : verdict
 gagnants = t.loc[t.groupby("Instance", sort=False)["Gain moyen"].idxmax(), ["Instance", "Méthode"]]

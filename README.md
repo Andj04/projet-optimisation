@@ -36,7 +36,7 @@ ui_reglages.py        section « Comparer des réglages » (pages recuit et gén
 visualisation.py      style des graphiques, composants communs (en-tête, indicateurs) et cartes
 pages_app/            Accueil ; une page par algorithme : gloutons (Q1-Q3), recherche locale
                       (Q4-Q11), recuit simulé (Q12-Q15), algorithme génétique (Q16-Q25),
-                      méthode hybride (Q28-Q29) ;
+                      méthode hybride (Q28-Q29) ; Présentation (diaporama partiel / hybride) ;
                       Comparer sur une instance (Q26) ; Bilan toutes instances (Q26-Q27)
 .streamlit/           thème de l'interface (couleurs, police)
 assets/               logo
