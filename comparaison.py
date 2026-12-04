@@ -15,10 +15,11 @@ from outils import (charger_instance, calculer_distances, distance_tournee,
 from glouton import glouton_strategie1, glouton_strategie2
 from recherche_locale import OPERATEURS, SOLUTIONS_INITIALES, descente
 from recuit_simule import recuit_simule
+from genetique import algorithme_genetique
 
 INIT_DEFAUT = "Imposée - ordre aléatoire (dépasse B)"
 METHODES = ["Glouton S1", "Glouton S2", "Descente - 1re amélioration",
-            "Descente - meilleure amélioration", "Recuit simulé"]
+            "Descente - meilleure amélioration", "Recuit simulé", "Algorithme génétique"]
 DETERMINISTES = {"Glouton S1", "Glouton S2"}     # aucun hasard : une seule exécution
 
 
@@ -41,7 +42,7 @@ def courbe_meilleur(historique, cle_gain="gain"):
 
 
 def executer(methode, D, p, B, graine=0, init=INIT_DEFAUT, lam=None,
-             operateurs=OPERATEURS, params_recuit=None, temps_max=None):
+             operateurs=OPERATEURS, params_recuit=None, temps_max=None, params_genetique=None):
     """Lance UNE méthode et renvoie solution, temps et courbe de convergence."""
     lam = lambda_par_defaut(p) if lam is None else lam
     t0 = time.perf_counter()
@@ -50,6 +51,12 @@ def executer(methode, D, p, B, graine=0, init=INIT_DEFAUT, lam=None,
         sol = glouton_strategie1(D, p, B)
     elif methode == "Glouton S2":
         sol = glouton_strategie2(D, p, B)
+    elif methode == "Algorithme génétique":
+        # pas de solution initiale imposée : la population est faite de permutations aléatoires
+        r = algorithme_genetique(D, p, B, graine=graine, temps_max=temps_max,
+                                 **(params_genetique or {}))
+        sol = r["solution"]
+        courbe = [h["meilleur"] for h in r["historique"]]
     else:
         s0 = SOLUTIONS_INITIALES[init](D, p, B, graine)
         if methode.startswith("Descente"):
@@ -70,14 +77,15 @@ def executer(methode, D, p, B, graine=0, init=INIT_DEFAUT, lam=None,
 
 
 def comparer_methodes(D, p, B, methodes=METHODES, graines=range(10), init=INIT_DEFAUT,
-                      lam=None, operateurs=OPERATEURS, params_recuit=None, temps_max=None):
+                      lam=None, operateurs=OPERATEURS, params_recuit=None, temps_max=None,
+                      params_genetique=None):
     """Exécute chaque méthode (une fois par graine si elle est aléatoire).
     Retourne (DataFrame de toutes les exécutions, meilleure exécution par méthode)."""
     lignes, meilleures = [], {}
     for m in methodes:
         for g in ([None] if m in DETERMINISTES else graines):
             r = executer(m, D, p, B, 0 if g is None else g, init, lam, operateurs,
-                         params_recuit, temps_max)
+                         params_recuit, temps_max, params_genetique)
             s = r["solution"]
             L = distance_tournee(s, D)
             ligne = {"Méthode": m, "Graine": g, "Gain": fonction_objectif(s, p),

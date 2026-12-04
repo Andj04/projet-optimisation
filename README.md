@@ -13,6 +13,7 @@ pip install -r requirements.txt
 | `python glouton.py` | Stratégies gloutonnes 1 et 2 sur l'instance de l'énoncé (10 clients, B = 180) |
 | `python recherche_locale.py` | Descente (1re et meilleure amélioration) comparée aux gloutons |
 | `python recuit_simule.py` | Recuit simulé comparé aux gloutons et à la descente |
+| `python genetique.py` | Algorithme génétique (exemple OX du sujet, 10 graines) |
 | `python comparaison.py [n ...]` | Tableau comparatif de toutes les méthodes (Q26), 10 graines ; ex. `python comparaison.py 100 500` |
 | `streamlit run app.py` | Ouvre l'interface de visualisation |
 
@@ -23,9 +24,9 @@ outils.py             données, distances, objectif ; Q4 espace de recherche, Q5
 glouton.py            méthodes constructives (stratégie 1 : p/d, stratégie 2 : gain marginal)
 recherche_locale.py   Q7-Q11 : opérateurs, générateur de voisins, descente, solution initiale
 recuit_simule.py      Q12-Q15 : voisin aléatoire, recuit simulé, balayage des paramètres, comparaison
-genetique.py          algorithme génétique (à faire)
+genetique.py          Q16-Q25 : décodeur, population, tournoi, croisement OX, mutation, élitisme, AG complet
 comparaison.py        Q26 : exécution de toutes les méthodes dans les mêmes conditions, indicateurs
 app.py                interface Streamlit (navigation entre les pages)
 visualisation.py      cartes et graphiques partagés par les pages
-pages_app/            une page par partie (Q1-Q3, Q4-Q6, Q7-Q11, Q12-Q15) + page Comparaison
+pages_app/            une page par partie (Q1-Q3, Q4-Q6, Q7-Q11, Q12-Q15, Q16-Q25) + page Comparaison
 ```
