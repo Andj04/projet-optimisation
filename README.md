@@ -27,10 +27,12 @@ recherche_locale.py   Q7-Q11 : opérateurs, générateur de voisins, descente, s
 recuit_simule.py      Q12-Q15 : voisin aléatoire, recuit simulé, balayage des paramètres, comparaison
 genetique.py          Q16-Q25 : décodeur, population, tournoi, croisement OX, mutation, élitisme, AG complet
 comparaison.py        Q26 : exécution de toutes les méthodes dans les mêmes conditions, indicateurs
-app.py                interface Streamlit (navigation entre les pages)
-visualisation.py      cartes et graphiques partagés par les pages
-pages_app/            une page par algorithme : gloutons (Q1-Q3), recherche locale (Q4-Q11),
-                      recuit simulé (Q12-Q15), algorithme génétique (Q16-Q25),
-                      + page Comparaison (Q26-Q27)
-tableaux/             résultats précalculés de la Q26 (lus par la page Comparaison)
+app.py                interface Streamlit (navigation en haut : Accueil, Méthodes, Analyse)
+visualisation.py      style des graphiques, composants communs (en-tête, indicateurs) et cartes
+pages_app/            Accueil ; une page par algorithme : gloutons (Q1-Q3), recherche locale
+                      (Q4-Q11), recuit simulé (Q12-Q15), algorithme génétique (Q16-Q25) ;
+                      Comparer sur une instance (Q26) ; Bilan toutes instances (Q26-Q27)
+.streamlit/           thème de l'interface (couleurs, police)
+assets/               logo
+tableaux/             résultats précalculés de la Q26 (lus par l'Accueil et le Bilan)
 ```
