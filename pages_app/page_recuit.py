@@ -7,8 +7,8 @@ import streamlit as st
 
 from outils import distance_tournee, fonction_objectif, lambda_par_defaut
 from recherche_locale import OPERATEURS, SOLUTIONS_INITIALES
-from recuit_simule import (parametres_par_defaut, recuit_simule, balayage_parametres,
-                           comparer_avec_recuit)
+from recuit_simule import parametres_par_defaut, recuit_simule, comparer_avec_recuit
+from ui_reglages import section_reglages
 from visualisation import (SERIES, GRIS, charger, choisir_instance, figure_tournees, afficher,
                            style, entete, indicateurs, bloc_solution)
 
@@ -51,6 +51,8 @@ if T_fin >= T_init:
     st.warning("La température finale doit être inférieure à la température initiale.",
                icon=":material/warning:")
     st.stop()
+base_recuit = {"T_init": float(T_init), "T_fin": float(T_fin), "alpha": float(alpha),
+               "max_iter": int(max_iter), "lam": float(lam), "init": init, "operateurs": ops}
 paliers = int(np.ceil(np.log(T_fin / T_init) / np.log(alpha)))
 
 
@@ -59,12 +61,6 @@ def lancer(n, B, init, graine, T_init, T_fin, alpha, max_iter, lam, ops):
     coords, p, D = charger(n)
     s0 = SOLUTIONS_INITIALES[init](D, p, B, graine)
     return s0, recuit_simule(D, p, B, s0, T_init, T_fin, alpha, max_iter, lam, ops, graine)
-
-
-@st.cache_data
-def lancer_balayage(n, B, init, facteurs, alphas, nb, lam, ops):
-    coords, p, D = charger(n)
-    return pd.DataFrame(balayage_parametres(D, p, B, facteurs, alphas, range(nb), init, lam, ops))
 
 
 @st.cache_data
@@ -103,7 +99,7 @@ bloc_solution(s)
 st.write("")
 onglets = st.tabs([":material/show_chart: Convergence",
                    ":material/thermostat: Accepter une dégradation",
-                   ":material/tune: Réglage des paramètres",
+                   ":material/tune: Comparer des réglages",
                    ":material/leaderboard: Face à la descente"])
 
 with onglets[0]:
@@ -151,41 +147,22 @@ with onglets[1]:
             icon=":material/lightbulb:")
 
 with onglets[2]:
-    st.caption("Q14 · On fait varier la température initiale (multiple de la valeur par défaut) "
-               "et α, les autres paramètres restant fixes. Chaque combinaison est lancée avec "
-               "plusieurs graines.")
-    c1, c2, c3, c4 = st.columns([2, 2, 1, 1], vertical_alignment="bottom")
-    facteurs = tuple(c1.multiselect("Facteurs de T initiale", [0.01, 0.1, 1.0, 10.0, 100.0],
-                                    default=[0.1, 1.0, 10.0]))
-    alphas = tuple(c2.multiselect("Valeurs de α", [0.5, 0.8, 0.9, 0.95, 0.99],
-                                  default=[0.8, 0.9, 0.95, 0.99]))
-    nb = c3.number_input("Graines", 1, 20, 5 if n else 10, key="nb14")
-    if c4.button("Lancer", type="primary", icon=":material/play_arrow:", width="stretch") \
-            and facteurs and alphas:
-        with st.spinner("Calcul en cours..."):
-            st.session_state["q14"] = lancer_balayage(n, B, init, facteurs, alphas, int(nb), lam, ops)
-    df = st.session_state.get("q14")
-    if df is None:
-        st.info("Choisis les valeurs à tester puis clique sur « Lancer ».", icon=":material/tune:")
-    else:
-        stats = (df.groupby(["Facteur T_init", "alpha"])
-                 .agg(**{"Gain moyen": ("Gain", "mean"), "Gain max": ("Gain", "max"),
-                         "Écart-type": ("Gain", "std"), "Paliers": ("Paliers", "mean"),
-                         "Itérations": ("Itérations", "mean"), "Temps moyen (s)": ("Temps (s)", "mean")})
-                 .round(2).reset_index())
-        cols = st.columns(2, gap="medium")
-        for col, mesure, echelle in ((cols[0], "Gain moyen", "Blues"),
-                                     (cols[1], "Temps moyen (s)", "Oranges")):
-            grille = stats.pivot(index="Facteur T_init", columns="alpha", values=mesure)
-            fig = go.Figure(go.Heatmap(z=grille.values, x=[str(a) for a in grille.columns],
-                                       y=[f"× {f}" for f in grille.index], colorscale=echelle,
-                                       text=grille.values.round(1), texttemplate="%{text}",
-                                       colorbar=dict(thickness=12, outlinewidth=0)))
-            with col:
-                afficher(style(fig, mesure, 340, xaxis_title="α", yaxis_title="T initiale"),
-                         key=f"hm_{mesure}")
-        with st.expander("Tableau détaillé"):
-            st.dataframe(stats, hide_index=True, width="stretch")
+    st.caption("Q14 · Donne plusieurs valeurs à un ou deux paramètres : chaque réglage est lancé "
+               "avec les mêmes graines, puis classé selon le gain moyen, la stabilité et le temps.")
+    T0, Tf0 = float(T_init), float(T_fin)
+    section_reglages(
+        "recuit", "reg_recuit", D, p, B, base_recuit,
+        {"Température initiale": ("T_init", "float", sorted({round(T0 / 10, 3), T0, round(T0 * 10, 2)})),
+         "Refroidissement α": ("alpha", "float", sorted({0.8, 0.9, 0.95, 0.99, float(alpha)})),
+         "Itérations par palier": ("max_iter", "int", sorted({max(1, int(max_iter) // 5), int(max_iter),
+                                                             int(max_iter) * 5})),
+         "Température finale": ("T_fin", "float", sorted({round(Tf0 / 10, 4), Tf0, round(Tf0 * 10, 3)})),
+         "Pénalité λ": ("lam", "float", sorted({round(lam / 4, 2), float(lam), round(lam * 4, 2)})),
+         "Solution initiale": ("init", "choix", list(SOLUTIONS_INITIALES))},
+        signature=(n, B, tuple(sorted((k, str(v)) for k, v in base_recuit.items()))),
+        valider=lambda q: ("Écarté : la température finale doit être inférieure à l'initiale."
+                           if q["T_fin"] >= q["T_init"] else None),
+        nb_defaut=10 if n is None else 5)
 
 with onglets[3]:
     st.caption("Q15 · Mêmes instance, B et λ, **mêmes solutions initiales** (mêmes graines) "

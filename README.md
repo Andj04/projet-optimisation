@@ -26,8 +26,10 @@ glouton.py            méthodes constructives (stratégie 1 : p/d, stratégie 2 
 recherche_locale.py   Q7-Q11 : opérateurs, générateur de voisins, descente, solution initiale
 recuit_simule.py      Q12-Q15 : voisin aléatoire, recuit simulé, balayage des paramètres, comparaison
 genetique.py          Q16-Q25 : décodeur, population, tournoi, croisement OX, mutation, élitisme, AG complet
+reglages.py           Q14, Q25 : comparer plusieurs réglages de paramètres (mêmes graines)
 comparaison.py        Q26 : exécution de toutes les méthodes dans les mêmes conditions, indicateurs
 app.py                interface Streamlit (navigation en haut : Accueil, Méthodes, Analyse)
+ui_reglages.py        section « Comparer des réglages » (pages recuit et génétique)
 visualisation.py      style des graphiques, composants communs (en-tête, indicateurs) et cartes
 pages_app/            Accueil ; une page par algorithme : gloutons (Q1-Q3), recherche locale
                       (Q4-Q11), recuit simulé (Q12-Q15), algorithme génétique (Q16-Q25) ;

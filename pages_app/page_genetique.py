@@ -8,7 +8,8 @@ import streamlit as st
 
 from outils import distance_tournee, fonction_objectif, texte_tournee
 from genetique import (PARAMETRES_DEFAUT, decoder, population_initiale, tournoi, cle_tri,
-                       croisement_ox, mutation_echange, algorithme_genetique, balayage)
+                       croisement_ox, mutation_echange, algorithme_genetique)
+from ui_reglages import section_reglages
 from visualisation import (SERIES, GRIS, charger, choisir_instance, figure_tournees, afficher,
                            style, entete, indicateurs, bloc_solution)
 
@@ -54,12 +55,6 @@ def lancer(n, B, graine, params):
     return algorithme_genetique(D, p, B, **dict(params), graine=graine)
 
 
-@st.cache_data(show_spinner=False)
-def lancer_balayage(n, B, parametre, valeurs, nb, base):
-    coords, p, D = charger(n)
-    return pd.DataFrame(balayage(D, p, B, parametre, valeurs, range(nb), dict(base)))
-
-
 def court(genes, nb=15):
     return str(genes[:nb])[:-1] + (", ...]" if len(genes) > nb else "]")
 
@@ -101,7 +96,7 @@ bloc_solution(s)
 st.write("")
 onglets = st.tabs([":material/groups: Population", ":material/emoji_events: Sélection",
                    ":material/call_merge: Croisement", ":material/shuffle: Mutation",
-                   ":material/tune: Réglage des paramètres"])
+                   ":material/tune: Comparer des réglages"])
 
 with onglets[0]:
     st.caption("Q16 – Q17 · Un individu est une **permutation de tous les clients**. Le décodeur "
@@ -221,48 +216,21 @@ with onglets[3]:
               f"sur {len(pop0) * 20} essais", delta_color="off", delta_arrow="off", border=True)
 
 with onglets[4]:
-    st.caption("Q25 · On fait varier **un paramètre à la fois**, les autres restant ceux de la "
-               "barre latérale, et on lance chaque réglage avec plusieurs graines.")
-    CHOIX = {"Taille de la population": ("taille_population", [10, 20, 50, 100, 200]),
-             "Nombre de générations": ("nb_generations", [50, 100, 200, 500, 1000]),
-             "Probabilité de mutation p_m": ("p_mutation", [0.0, 0.05, 0.1, 0.2, 0.5, 1.0]),
-             "Probabilité de croisement p_c": ("p_croisement", [0.0, 0.3, 0.6, 0.9, 1.0]),
-             "Taille du tournoi k": ("taille_tournoi", [1, 2, 3, 5, 10]),
-             "Nombre d'élites": ("nb_elites", [0, 1, 2, 5, 10]),
-             "Décodeur": ("mode_decodeur", ["sauter", "arreter"]),
-             "Population initiale avec gloutons": ("init_glouton", [False, True])}
-    c1, c2, c3, c4 = st.columns([2, 2, 1, 1], vertical_alignment="bottom")
-    nom_p = c1.selectbox("Paramètre", list(CHOIX))
-    cle_p, valeurs_def = CHOIX[nom_p]
-    valeurs = tuple(c2.multiselect("Valeurs", valeurs_def, default=valeurs_def, key="v_" + cle_p))
-    nb = c3.number_input("Graines", 1, 50, 10, key="nb25")
-    if c4.button("Lancer", type="primary", icon=":material/play_arrow:", width="stretch") and valeurs:
-        with st.spinner("Calcul en cours..."):
-            st.session_state["q25"] = (nom_p, lancer_balayage(n, B, cle_p, valeurs, int(nb),
-                                                              tuple(sorted(params.items()))))
-    if "q25" not in st.session_state:
-        st.info("Choisis un paramètre puis clique sur « Lancer ».", icon=":material/tune:")
-    else:
-        nom_res, df = st.session_state["q25"]
-        df = df.assign(Valeur=df["Valeur"].astype(str))
-        stats = (df.groupby("Valeur", sort=False)
-                 .agg(**{"Gain moyen": ("Gain", "mean"), "Gain max": ("Gain", "max"),
-                         "Écart-type": ("Gain", "std"), "Clients moyens": ("Clients", "mean"),
-                         "Évaluations": ("Évaluations", "mean"), "Temps moyen (s)": ("Temps (s)", "mean")})
-                 .round(2).reset_index())
-        c1, c2 = st.columns(2, gap="medium")
-        fig = go.Figure(go.Bar(x=stats["Valeur"], y=stats["Gain moyen"], marker_color=SERIES[0],
-                               name="Gain moyen",
-                               error_y=dict(type="data", array=stats["Écart-type"].fillna(0))))
-        fig.add_trace(go.Scatter(x=stats["Valeur"], y=stats["Gain max"], mode="markers", name="Max",
-                                 marker=dict(symbol="diamond", size=11, color="#1e293b")))
-        with c1:
-            afficher(style(fig, f"Gain moyen ± écart-type selon « {nom_res} »", 380,
-                           xaxis_title=nom_res, xaxis_type="category"))
-        fig = go.Figure(go.Bar(x=stats["Valeur"], y=stats["Temps moyen (s)"], marker_color=SERIES[1]))
-        with c2:
-            afficher(style(fig, "Temps moyen par exécution (s)", 380, xaxis_title=nom_res,
-                           xaxis_type="category"))
-        with st.expander("Tableau détaillé"):
-            st.dataframe(stats, hide_index=True, width="stretch")
-            st.dataframe(df.round(2), hide_index=True, width="stretch")
+    st.caption("Q25 · Donne plusieurs valeurs à un ou deux paramètres : chaque réglage est lancé "
+               "avec les mêmes graines, puis classé selon le gain moyen, la stabilité et le temps.")
+    section_reglages(
+        "genetique", "reg_ag", D, p, B, params,
+        {"Taille de la population": ("taille_population", "int",
+                                     sorted({20, 50, 100, 200, params["taille_population"]})),
+         "Nombre de générations": ("nb_generations", "int",
+                                   sorted({100, 200, 500, params["nb_generations"]})),
+         "Probabilité de mutation p_m": ("p_mutation", "float", sorted({0.05, 0.1, 0.2, 0.5, p_m})),
+         "Probabilité de croisement p_c": ("p_croisement", "float", sorted({0.3, 0.6, 0.9, 1.0, p_c})),
+         "Taille du tournoi k": ("taille_tournoi", "int", sorted({2, 3, 5, 10, params["taille_tournoi"]})),
+         "Nombre d'élites": ("nb_elites", "int", sorted({0, 1, 2, 5, params["nb_elites"]})),
+         "Décodeur": ("mode_decodeur", "choix", ["sauter", "arreter"]),
+         "Gloutons dans la population initiale": ("init_glouton", "choix", [False, True])},
+        signature=(n, B, tuple(sorted(params.items()))),
+        valider=lambda q: ("Écarté : le nombre d'élites doit être inférieur à la taille de la "
+                           "population." if q["nb_elites"] >= q["taille_population"] else None),
+        nb_defaut=10 if n is None else 5)
