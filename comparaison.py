@@ -4,6 +4,7 @@ Toutes les méthodes reçoivent la même instance, le même B, le même lambda, 
 mêmes opérateurs et, pour les méthodes aléatoires, les mêmes graines (donc les
 mêmes solutions initiales). Usage :  python comparaison.py [n ...]
 """
+import os
 import sys
 import time
 
@@ -113,12 +114,68 @@ def tableau_indicateurs(df):
     return t
 
 
-if __name__ == "__main__":
-    tailles = [int(a) for a in sys.argv[1:]] or [None, 100, 250]
-    for n in tailles:
+# =============================================================== Q26 : toutes les instances
+INSTANCES = [None, 100, 250, 500, 1000]          # None = instance de l'énoncé (10 clients)
+FICHIER_Q26 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tableaux",
+                           "q26_resultats.csv")
+
+
+def nom_instance(n):
+    return "Énoncé (10 clients)" if n is None else f"{n} clients"
+
+
+def budget_defaut(n):
+    """Autonomie : B = 180 pour l'énoncé, B = 2400 pour les fichiers (donnees/README.txt)."""
+    return 180.0 if n is None else 2400.0
+
+
+def comparer_instances(instances=INSTANCES, graines=range(10), **options):
+    """Q26 : toutes les méthodes sur toutes les instances, mêmes graines.
+    Retourne un DataFrame (une ligne par exécution) avec les colonnes Instance et B."""
+    tables = []
+    for n in instances:
         coords, p = charger_instance(n)
         D = calculer_distances(coords)
-        B = 180 if n is None else 2400
-        df, _ = comparer_methodes(D, p, B)
-        print(f"\n=== {'énoncé (10 clients)' if n is None else f'{n} clients'}, B = {B} ===")
-        print(tableau_indicateurs(df).round(2).to_string(index=False))
+        B = budget_defaut(n)
+        df, _ = comparer_methodes(D, p, B, graines=graines, **options)
+        df.insert(0, "Instance", nom_instance(n))
+        df.insert(1, "Clients instance", len(coords) - 1)
+        df.insert(2, "B", B)
+        tables.append(df)
+        print(f"{nom_instance(n)} : terminé", flush=True)
+    return pd.concat(tables, ignore_index=True)
+
+
+def tableau_q26(df):
+    """Indicateurs par instance et par méthode, et gain en % du meilleur gain
+    moyen de l'instance (pour comparer des instances d'échelles différentes)."""
+    t = (df.groupby(["Clients instance", "Instance", "Méthode"], sort=False)
+         .agg(**{"Exécutions": ("Gain", "size"), "Gain moyen": ("Gain", "mean"),
+                 "Gain max": ("Gain", "max"), "Gain min": ("Gain", "min"),
+                 "Écart-type": ("Gain", "std"), "Distance moyenne": ("Distance", "mean"),
+                 "Clients moyens": ("Clients", "mean"),
+                 "Autonomie restante moy.": ("Autonomie restante", "mean"),
+                 "Temps moyen (s)": ("Temps (s)", "mean")})
+         .reset_index())
+    t["Écart-type"] = t["Écart-type"].fillna(0.0)
+    t["Variation (%)"] = 100 * t["Écart-type"] / t["Gain moyen"]
+    t["% du meilleur"] = 100 * t["Gain moyen"] / t.groupby("Instance")["Gain moyen"].transform("max")
+    return t.sort_values(["Clients instance"], kind="stable").drop(columns="Clients instance")
+
+
+if __name__ == "__main__":
+    # python comparaison.py            -> Q26 sur toutes les instances, enregistré en CSV
+    # python comparaison.py 100 500    -> seulement ces instances (affichage)
+    if sys.argv[1:]:
+        for n in [int(a) for a in sys.argv[1:]]:
+            coords, p = charger_instance(n)
+            D = calculer_distances(coords)
+            df, _ = comparer_methodes(D, p, budget_defaut(n))
+            print(f"\n=== {nom_instance(n)}, B = {budget_defaut(n):.0f} ===")
+            print(tableau_indicateurs(df).round(2).to_string(index=False))
+    else:
+        df = comparer_instances()
+        os.makedirs(os.path.dirname(FICHIER_Q26), exist_ok=True)
+        df.to_csv(FICHIER_Q26, index=False)
+        print(tableau_q26(df).round(2).to_string(index=False))
+        print(f"\nRésultats enregistrés dans {FICHIER_Q26}")

@@ -1,152 +1,169 @@
-"""Page Q1 à Q3 : méthodes constructives (gloutons)."""
+"""Page Gloutons : méthodes constructives (Q1 à Q3)."""
 import time
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from outils import TAILLES, distance_tournee, fonction_objectif
-from glouton import (glouton_strategie1, glouton_strategie2,
-                     glouton_multi_tournees, glouton_multi_tournees_s2)
-from visualisation import (INSTANCES, SERIES, charger, figure_tournees,
+from outils import TAILLES, charger_instance, calculer_distances, distance_tournee, \
+    fonction_objectif, texte_tournee
+from glouton import glouton_strategie1, glouton_strategie2
+from visualisation import (SERIES, charger, choisir_instance, figure_tournees,
                            figure_animation, figure_instance)
 
-# nom affiché -> (fonction une tournée, fonction tout servir)
-METHODES = {
-    "S1 - priorité / distance": (glouton_strategie1, glouton_multi_tournees),
-    "S2 - gain marginal": (glouton_strategie2, glouton_multi_tournees_s2),
-}
-COULEUR_METHODE = dict(zip(METHODES, SERIES))
+st.header("Méthodes constructives - gloutons (Q1 à Q3)")
+st.caption("Une seule tournée : le drone part du dépôt, choisit les clients à livrer et rentre "
+           "sans dépasser son autonomie B. Tous les clients ne sont pas forcément livrés.")
 
-st.header("Méthodes constructives (Q1 à Q3)")
-
-
-@st.cache_data
-def resoudre(n, B, nom, une_tournee):
-    coords, p, D = charger(n)
-    f_une, f_multi = METHODES[nom]
-    t0 = time.perf_counter()
-    if une_tournee:
-        tournees = [t for t in [f_une(D, p, B)] if t]
-    else:
-        tournees, _ = f_multi(D, p, B)
-    return tournees, time.perf_counter() - t0
-
-
-@st.cache_data
-def balayage_B(n, valeurs_B):
-    coords, p, D = charger(n)
-    lignes = []
-    for B in valeurs_B:
-        for nom in METHODES:
-            une, _ = resoudre(n, B, nom, True)
-            multi, _ = resoudre(n, B, nom, False)
-            sol = une[0] if une else []
-            lignes.append({
-                "B": B, "Méthode": nom,
-                "Gain (1 tournée)": fonction_objectif(sol, p),
-                "Clients livrés (1 tournée)": len(sol),
-                "Tournées pour tout servir": len(multi),
-                "Distance totale (tout servir)": sum(distance_tournee(t, D) for t in multi),
-            })
-    return pd.DataFrame(lignes)
-
-
-def figure_balayage(df, mesure):
-    fig = go.Figure()
-    for nom in METHODES:
-        d = df[df["Méthode"] == nom]
-        fig.add_trace(go.Scatter(x=d["B"], y=d[mesure], mode="lines+markers", name=nom,
-                                 line=dict(color=COULEUR_METHODE[nom], width=2),
-                                 marker=dict(size=8),
-                                 hovertemplate="B = %{x}<br>" + mesure + " : %{y:,.0f}"
-                                               "<extra>" + nom + "</extra>"))
-    fig.update_layout(title=mesure, height=340, hovermode="x unified",
-                      margin=dict(l=10, r=10, t=50, b=10),
-                      xaxis_title="Autonomie B", legend=dict(orientation="h", y=-0.25))
-    return fig
-
+METHODES = {"S1 - priorité / distance": glouton_strategie1,
+            "S2 - gain marginal": glouton_strategie2}
+COULEUR = dict(zip(METHODES, SERIES))
 
 # ---------------------------------------------------------------- paramètres
 with st.sidebar:
     st.header("Paramètres")
-    nom_instance = st.selectbox("Instance", list(INSTANCES), index=1)
-    n = INSTANCES[nom_instance]
-    B = st.number_input("Autonomie B", min_value=1.0, step=50.0 if n else 10.0,
-                        value=2400.0 if n else 180.0, key=f"B_{nom_instance}")
-    mode = st.radio("Mode", ["Une tournée", "Tout servir (plusieurs tournées)"])
-    choix = st.multiselect("Méthodes", list(METHODES), default=list(METHODES))
-
+    nom_instance, n, B = choisir_instance("_gl")
+    choix = st.multiselect("Stratégies", list(METHODES), default=list(METHODES))
 coords, p, D = charger(n)
-une_tournee = mode == "Une tournée"
-
 if not choix:
-    st.info("Choisis au moins une méthode dans la barre latérale.")
+    st.info("Choisis au moins une stratégie dans la barre latérale.")
     st.stop()
 
-resultats = {nom: resoudre(n, B, nom, une_tournee) for nom in choix}
 
-# ---------------------------------------------------------------- tableau
-lignes = []
-for nom, (tournees, temps) in resultats.items():
-    dist = sum(distance_tournee(t, D) for t in tournees)
-    ligne = {
-        "Méthode": nom,
-        "Tournées": len(tournees),
-        "Clients livrés": f"{sum(len(t) for t in tournees)} / {len(coords) - 1}",
-        "Gain total": fonction_objectif([i for t in tournees for i in t], p),
-        "Distance totale": round(dist, 1),
-        "Temps (ms)": round(temps * 1000, 1),
-    }
-    if une_tournee:
-        ligne["Autonomie restante"] = round(B - dist, 1)
-    lignes.append(ligne)
-st.dataframe(pd.DataFrame(lignes), hide_index=True, width="stretch")
+@st.cache_data
+def resoudre(n, B, nom):
+    coords, p, D = charger(n)
+    t0 = time.perf_counter()
+    sol = METHODES[nom](D, p, B)
+    return sol, time.perf_counter() - t0
 
-onglet_carte, onglet_anim, onglet_B, onglet_inst = st.tabs(
-    ["Tournées", "Animation du parcours", "Influence de B", "Instance"])
 
-# ---------------------------------------------------------------- onglet tournées
-with onglet_carte:
-    st.caption("Survole un point pour voir le client, sa priorité et son étape. "
-               "Molette / sélection pour zoomer, double-clic pour revenir. "
-               "Clic sur une tournée dans la légende pour la masquer, double-clic pour l'isoler.")
-    colonnes = st.columns(len(resultats))
-    for col, (nom, (tournees, _)) in zip(colonnes, resultats.items()):
+@st.cache_data
+def balayage_B(n, valeurs_B):
+    lignes = []
+    for B in valeurs_B:
+        for nom in METHODES:
+            sol, _ = resoudre(n, B, nom)
+            L = distance_tournee(sol, charger(n)[2])
+            lignes.append({"B": B, "Méthode": nom, "Gain": fonction_objectif(sol, charger(n)[1]),
+                           "Clients livrés": len(sol), "Distance": L, "Autonomie restante": B - L})
+    return pd.DataFrame(lignes)
+
+
+@st.cache_data
+def toutes_instances(B_fichiers):
+    lignes = []
+    for m in [None] + TAILLES:
+        coords, p = charger_instance(m)
+        D = calculer_distances(coords)
+        B_m = 180.0 if m is None else B_fichiers
+        for nom, f in METHODES.items():
+            t0 = time.perf_counter()
+            sol = f(D, p, B_m)
+            L = distance_tournee(sol, D)
+            lignes.append({"Instance": "Énoncé (10)" if m is None else f"{m} clients", "B": B_m,
+                           "Méthode": nom, "Gain": fonction_objectif(sol, p),
+                           "Clients livrés": len(sol), "Distance": round(L, 1),
+                           "Autonomie restante": round(B_m - L, 1),
+                           "Temps (ms)": round(1000 * (time.perf_counter() - t0), 1)})
+    return pd.DataFrame(lignes)
+
+
+resultats = {nom: resoudre(n, B, nom) for nom in choix}
+
+onglets = st.tabs(["Q1 · Résultats", "Animation du parcours", "Q2 · Avantages et limites",
+                   "Q3 · Comparaison", "Instance"])
+
+# =============================================================== Q1
+with onglets[0]:
+    st.markdown("**Stratégie 1** : aller au client qui maximise p_i / d(c, i) depuis la position "
+                "courante c. **Stratégie 2** : insérer le client qui maximise p_i / ΔD, avec "
+                "ΔD = d(a,i) + d(i,b) − d(a,b), à sa meilleure position dans la tournée.")
+    lignes = []
+    for nom, (sol, temps) in resultats.items():
+        L = distance_tournee(sol, D)
+        lignes.append({"Méthode": nom, "Gain": fonction_objectif(sol, p),
+                       "Clients livrés": f"{len(sol)} / {len(coords) - 1}",
+                       "Distance": round(L, 1), "Autonomie restante": round(B - L, 1),
+                       "Temps (ms)": round(temps * 1000, 2), "Tournée": texte_tournee(sol)})
+    st.dataframe(pd.DataFrame(lignes), hide_index=True, width="stretch",
+                 column_config={"Tournée": st.column_config.TextColumn(width="large")})
+    for col, (nom, (sol, _)) in zip(st.columns(len(resultats)), resultats.items()):
         with col:
-            en_avant = None
-            if len(tournees) > len(SERIES):
-                en_avant = st.selectbox(f"Tournée mise en évidence ({nom[:2]})",
-                                        range(len(tournees)), format_func=lambda k: f"Tournée {k + 1}",
-                                        key=f"avant_{nom}")
-            st.plotly_chart(figure_tournees(coords, p, D, tournees, nom, en_avant),
-                            width="stretch", key=f"carte_{nom}")
+            st.plotly_chart(figure_tournees(coords, p, D, [sol] if sol else [],
+                                            f"{nom}<br><sup>gain {fonction_objectif(sol, p):.0f}, "
+                                            f"D = {distance_tournee(sol, D):.0f}</sup>",
+                                            couleur=COULEUR[nom]), width="stretch", key=f"c_{nom}")
+            st.code(f"solution = {sol}", language="python")
 
-# ---------------------------------------------------------------- onglet animation
-with onglet_anim:
-    nom_anim = st.selectbox("Méthode à animer", choix, key="anim")
-    tournees_anim = resultats[nom_anim][0]
-    if tournees_anim:
-        st.plotly_chart(figure_animation(coords, p, D, tournees_anim, nom_anim),
-                        width="stretch", key="animation")
+# =============================================================== animation
+with onglets[1]:
+    nom_anim = st.selectbox("Stratégie à animer", choix)
+    sol = resultats[nom_anim][0]
+    if sol:
+        st.plotly_chart(figure_animation(coords, p, D, [sol], nom_anim), width="stretch")
     else:
-        st.warning("Aucune tournée réalisable avec cette autonomie.")
+        st.warning("Aucun client atteignable avec cette autonomie.")
 
-# ---------------------------------------------------------------- onglet B
-with onglet_B:
-    valeurs_B = [120, 150, 180, 210, 240] if n is None else [1800, 2400, 3000, 3600]
-    st.caption(f"Les deux stratégies sur {nom_instance} pour B = {valeurs_B}.")
-    df = balayage_B(n, tuple(valeurs_B))
-    mesures = ["Gain (1 tournée)", "Clients livrés (1 tournée)",
-               "Tournées pour tout servir", "Distance totale (tout servir)"]
-    for ligne_mesures in (mesures[:2], mesures[2:]):
-        for col, m in zip(st.columns(2), ligne_mesures):
-            with col:
-                st.plotly_chart(figure_balayage(df, m), width="stretch", key=f"bal_{m}")
-    with st.expander("Tableau"):
-        st.dataframe(df.round(1), hide_index=True, width="stretch")
+# =============================================================== Q2
+with onglets[2]:
+    c1, c2 = st.columns(2)
+    c1.markdown("""**Avantages**
+- très rapide (polynomial), même sur 1000 clients ;
+- simple, sans paramètre à régler ;
+- toujours réalisable (D ≤ B vérifié à chaque ajout) ;
+- déterministe : même résultat à chaque exécution ;
+- bonne solution de départ pour les métaheuristiques.""")
+    c2.markdown("""**Inconvénients**
+- aucune garantie d'optimalité (problème NP-difficile) ;
+- choix irrévocables : un mauvais choix précoce ne peut plus être corrigé ;
+- critère local myope (S1 ignore le coût du retour au dépôt) ;
+- l'ordre de visite n'est jamais réoptimisé ;
+- de l'autonomie reste souvent inutilisée.""")
+    if n is None:
+        st.info("Sur l'énoncé (B = 180), l'optimum exact vaut 85 : les gloutons obtiennent 82 (S1) "
+                "et 79 (S2). C'est l'illustration de leur myopie.")
 
-# ---------------------------------------------------------------- onglet instance
-with onglet_inst:
+# =============================================================== Q3
+with onglets[3]:
+    st.subheader("Sur toutes les instances")
+    B_fichiers = st.number_input("B pour les fichiers de 100 à 1000 clients", 100.0, 20_000.0,
+                                 2400.0, 100.0)
+    df = toutes_instances(B_fichiers)
+    c1, c2, c3 = st.columns(3)
+    for col, mesure in zip((c1, c2, c3), ("Gain", "Distance", "Clients livrés")):
+        fig = go.Figure()
+        for nom in METHODES:
+            d = df[df["Méthode"] == nom]
+            fig.add_trace(go.Bar(x=d["Instance"], y=d[mesure], name=nom, marker_color=COULEUR[nom]))
+        fig.update_layout(title=mesure, height=320, barmode="group", margin=dict(l=10, r=10, t=50, b=10),
+                          legend=dict(orientation="h", y=-0.25))
+        col.plotly_chart(fig, width="stretch", key=f"q3_{mesure}")
+    st.dataframe(df, hide_index=True, width="stretch")
+
+    st.subheader(f"Influence de l'autonomie B ({nom_instance})")
+    valeurs_B = (120, 150, 180, 210, 240) if n is None else (1200, 1800, 2400, 3000, 3600)
+    dfb = balayage_B(n, valeurs_B)
+    cols = st.columns(3)
+    for col, mesure in zip(cols, ("Gain", "Clients livrés", "Autonomie restante")):
+        fig = go.Figure()
+        for nom in METHODES:
+            d = dfb[dfb["Méthode"] == nom]
+            fig.add_trace(go.Scatter(x=d["B"], y=d[mesure], mode="lines+markers", name=nom,
+                                     line=dict(color=COULEUR[nom], width=2)))
+        fig.update_layout(title=mesure, height=300, xaxis_title="B", hovermode="x unified",
+                          margin=dict(l=10, r=10, t=50, b=10), legend=dict(orientation="h", y=-0.3))
+        col.plotly_chart(fig, width="stretch", key=f"b_{mesure}")
+    gagnants = df.loc[df.groupby("Instance", sort=False)["Gain"].idxmax(), ["Instance", "Méthode"]]
+    victoires = gagnants["Méthode"].value_counts()
+    detail = ", ".join(f"{r.Instance} : {r.Méthode[:2]}" for r in gagnants.itertuples())
+    st.markdown(f"**Conclusion** : meilleur gain par instance ({detail}). "
+                + ", ".join(f"{m[:2]} gagne sur {v} instance(s)" for m, v in victoires.items())
+                + ". S2 regarde toute la tournée (coût d'insertion) au lieu de la seule position "
+                  "courante : elle livre en général plus de clients pour la même autonomie. "
+                  "Aucune des deux n'atteint l'optimum : ce sont des méthodes myopes.")
+
+# =============================================================== instance
+with onglets[4]:
     st.plotly_chart(figure_instance(coords, p, f"{nom_instance} - priorité totale {p.sum():.0f}"),
-                    width="stretch", key="instance")
+                    width="stretch")

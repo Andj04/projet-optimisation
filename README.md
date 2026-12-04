@@ -14,7 +14,8 @@ pip install -r requirements.txt
 | `python recherche_locale.py` | Descente (1re et meilleure amélioration) comparée aux gloutons |
 | `python recuit_simule.py` | Recuit simulé comparé aux gloutons et à la descente |
 | `python genetique.py` | Algorithme génétique (exemple OX du sujet, 10 graines) |
-| `python comparaison.py [n ...]` | Tableau comparatif de toutes les méthodes (Q26), 10 graines ; ex. `python comparaison.py 100 500` |
+| `python comparaison.py` | Q26 : toutes les méthodes sur toutes les instances (10 graines), enregistré dans `tableaux/q26_resultats.csv` |
+| `python comparaison.py 100 500` | Tableau comparatif sur les seules instances indiquées |
 | `streamlit run app.py` | Ouvre l'interface de visualisation |
 
 ## Organisation
@@ -28,5 +29,8 @@ genetique.py          Q16-Q25 : décodeur, population, tournoi, croisement OX, m
 comparaison.py        Q26 : exécution de toutes les méthodes dans les mêmes conditions, indicateurs
 app.py                interface Streamlit (navigation entre les pages)
 visualisation.py      cartes et graphiques partagés par les pages
-pages_app/            une page par partie (Q1-Q3, Q4-Q6, Q7-Q11, Q12-Q15, Q16-Q25) + page Comparaison
+pages_app/            une page par algorithme : gloutons (Q1-Q3), recherche locale (Q4-Q11),
+                      recuit simulé (Q12-Q15), algorithme génétique (Q16-Q25),
+                      + page Comparaison (Q26-Q27)
+tableaux/             résultats précalculés de la Q26 (lus par la page Comparaison)
 ```
