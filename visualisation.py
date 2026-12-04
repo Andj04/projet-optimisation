@@ -23,7 +23,8 @@ GRILLE = "#edf1f6"
 # Noms courts et couleurs fixes des méthodes (pages de comparaison et accueil)
 COURT = {"Glouton S1": "Glouton S1", "Glouton S2": "Glouton S2",
          "Descente - 1re amélioration": "Descente 1re", "Descente - meilleure amélioration":
-         "Descente meill.", "Recuit simulé": "Recuit", "Algorithme génétique": "Génétique"}
+         "Descente meill.", "Recuit simulé": "Recuit", "Algorithme génétique": "Génétique",
+         "Génétique partiel": "Gén. partiel", "Génétique hybride": "Hybride"}
 COULEUR_METHODE = dict(zip(COURT, SERIES))
 
 # ---------------------------------------------------------------- style des graphiques

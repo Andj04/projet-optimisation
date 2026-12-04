@@ -87,8 +87,10 @@ cartes = [
      "Accepter parfois une moins bonne solution pour sortir des optima locaux."),
     ("pages_app/page_genetique.py", "Algorithme génétique", ":material/genetics:",
      "Faire évoluer une population de tournées par sélection, croisement et mutation."),
+    ("pages_app/page_hybride.py", "Méthode hybride", ":material/hub:",
+     "Gloutons + génétique sur des tournées + recherche locale : le meilleur de chaque méthode."),
 ]
-for col, (page, titre, icone, texte) in zip(st.columns(4), cartes):
+for col, (page, titre, icone, texte) in zip(st.columns(len(cartes)), cartes):
     with col.container(border=True, height="stretch"):
         st.markdown(f"##### {icone} {titre}")
         st.caption(texte)

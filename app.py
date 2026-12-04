@@ -30,6 +30,7 @@ pages = {
                 icon=":material/local_fire_department:"),
         st.Page("pages_app/page_genetique.py", title="Algorithme génétique",
                 icon=":material/genetics:"),
+        st.Page("pages_app/page_hybride.py", title="Méthode hybride", icon=":material/hub:"),
     ],
     "Analyse": [
         st.Page("pages_app/page_comparaison.py", title="Comparer sur une instance",

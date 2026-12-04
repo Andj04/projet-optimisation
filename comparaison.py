@@ -17,10 +17,12 @@ from glouton import glouton_strategie1, glouton_strategie2
 from recherche_locale import OPERATEURS, SOLUTIONS_INITIALES, descente
 from recuit_simule import recuit_simule
 from genetique import algorithme_genetique
+from genetique_hybride import algorithme_genetique_hybride
 
 INIT_DEFAUT = "Imposée - ordre aléatoire (dépasse B)"
 METHODES = ["Glouton S1", "Glouton S2", "Descente - 1re amélioration",
-            "Descente - meilleure amélioration", "Recuit simulé", "Algorithme génétique"]
+            "Descente - meilleure amélioration", "Recuit simulé", "Algorithme génétique",
+            "Génétique partiel", "Génétique hybride"]
 DETERMINISTES = {"Glouton S1", "Glouton S2"}     # aucun hasard : une seule exécution
 
 
@@ -43,7 +45,8 @@ def courbe_meilleur(historique, cle_gain="gain"):
 
 
 def executer(methode, D, p, B, graine=0, init=INIT_DEFAUT, lam=None,
-             operateurs=OPERATEURS, params_recuit=None, temps_max=None, params_genetique=None):
+             operateurs=OPERATEURS, params_recuit=None, temps_max=None, params_genetique=None,
+             params_hybride=None):
     """Lance UNE méthode et renvoie solution, temps et courbe de convergence."""
     lam = lambda_par_defaut(p) if lam is None else lam
     t0 = time.perf_counter()
@@ -56,6 +59,18 @@ def executer(methode, D, p, B, graine=0, init=INIT_DEFAUT, lam=None,
         # pas de solution initiale imposée : la population est faite de permutations aléatoires
         r = algorithme_genetique(D, p, B, graine=graine, temps_max=temps_max,
                                  **(params_genetique or {}))
+        sol = r["solution"]
+        courbe = [h["meilleur"] for h in r["historique"]]
+    elif methode in ("Génétique partiel", "Génétique hybride"):
+        # Q28-Q29 : permutation partielle, population gloutonne, croisement « communs »,
+        # mutation par les 4 opérateurs ; l'hybride ajoute la recherche locale
+        params = dict(params_hybride or {})
+        if methode == "Génétique partiel":
+            params["p_recherche_locale"] = 0.0
+            params["recuit_final"] = False
+        elif params.get("p_recherche_locale", 0.2) <= 0:
+            params["p_recherche_locale"] = 0.2
+        r = algorithme_genetique_hybride(D, p, B, graine=graine, temps_max=temps_max, **params)
         sol = r["solution"]
         courbe = [h["meilleur"] for h in r["historique"]]
     else:
@@ -79,14 +94,14 @@ def executer(methode, D, p, B, graine=0, init=INIT_DEFAUT, lam=None,
 
 def comparer_methodes(D, p, B, methodes=METHODES, graines=range(10), init=INIT_DEFAUT,
                       lam=None, operateurs=OPERATEURS, params_recuit=None, temps_max=None,
-                      params_genetique=None):
+                      params_genetique=None, params_hybride=None):
     """Exécute chaque méthode (une fois par graine si elle est aléatoire).
     Retourne (DataFrame de toutes les exécutions, meilleure exécution par méthode)."""
     lignes, meilleures = [], {}
     for m in methodes:
         for g in ([None] if m in DETERMINISTES else graines):
             r = executer(m, D, p, B, 0 if g is None else g, init, lam, operateurs,
-                         params_recuit, temps_max, params_genetique)
+                         params_recuit, temps_max, params_genetique, params_hybride)
             s = r["solution"]
             L = distance_tournee(s, D)
             ligne = {"Méthode": m, "Graine": g, "Gain": fonction_objectif(s, p),

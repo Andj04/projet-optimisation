@@ -93,7 +93,7 @@ if params["T_fin"] >= params["T_init"]:
 
 
 @st.cache_data(show_spinner=False)
-def lancer(n, B, methodes, nb, graine0, init, lam, ops, params, limite, params_ag, version=3):
+def lancer(n, B, methodes, nb, graine0, init, lam, ops, params, limite, params_ag, version=4):
     coords, p, D = charger(n)
     return comparer_methodes(D, p, B, list(methodes), range(graine0, graine0 + nb), init, lam,
                              ops, dict(params), limite or None, dict(params_ag))

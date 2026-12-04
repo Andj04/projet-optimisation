@@ -13,6 +13,7 @@ from outils import distance_tournee, fonction_objectif, texte_tournee
 from recherche_locale import OPERATEURS, SOLUTIONS_INITIALES
 from recuit_simule import recuit_simule
 from genetique import algorithme_genetique
+from genetique_hybride import algorithme_genetique_hybride
 
 
 def executer_reglage(methode, D, p, B, params, graine, temps_max=None):
@@ -29,6 +30,9 @@ def executer_reglage(methode, D, p, B, params, graine, temps_max=None):
         courbe = [h["meilleur_gain"] for h in r["historique"]]
     elif methode == "genetique":
         r = algorithme_genetique(D, p, B, graine=graine, temps_max=temps_max, **params)
+        courbe = [h["meilleur"] for h in r["historique"]]
+    elif methode == "hybride":
+        r = algorithme_genetique_hybride(D, p, B, graine=graine, temps_max=temps_max, **params)
         courbe = [h["meilleur"] for h in r["historique"]]
     else:
         raise ValueError(methode)
